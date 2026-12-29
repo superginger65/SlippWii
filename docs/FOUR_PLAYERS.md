@@ -525,6 +525,21 @@ down came in the first seconds (late pictures at frames 217, 244, 248), so nearl
 Two leads, neither looked into: the MEM1 pool was 32 pages (126 to 162 in the bots' runs), and 13 disc commands took over half a second
 (3 in each of the bots' runs).
 
+**On 1.10.0-beta.3** (2026-12-29, the same commits moved to it; `--ping-rollback --net 24,3`, codes and seeds as in the beta.1 runs at 60 ms;
+three games a column, one run each; no checksum differed, all 12 replays match, 1 delay frame by the rule every time):
+
+| | Usual stages, beta.1 | beta.3 | Stadium, beta.1 | beta.3 |
+|---|---|---|---|---|
+| Polls over 20 ms apart | 0, 0, 0 | 0, 0, 0 | 4, 6, 0 | 5, 15, 0 |
+| Pictures late in level play | 3, 0, 0 | 2, 3, 1 | 3, 9, 0 | 4, 5, 1 |
+| Games with a step down | 1 of 3 | 0 of 3 | 2 of 3 | 2 of 3 |
+| A frame with a rollback of one, ms | 14.3, 10.9, 10.3 | 10.6, 10.7, 10.5 | 13.2, 14.7, 11.4 | 14.3, 14.5, 11.5 |
+| Passes over a refresh | 106, 24, 28 | 50, 47, 27 | 42, 166, 13 | 130, 173, 36 |
+
+The usual stages are as before. Stadium's second game had 15 late polls against 6 with the same characters, though its frames took as long:
+one run each cannot tell the base from chance. 11 of the 15 came in two bursts, frames 250 to 264 and 2121 to 2283 (32 ms each, two
+refreshes); why is not known. Not run on beta.3: 1v1, the input delay, offline.
+
 ## If this is picked up again
 
 In the order of what it would give the three PC players:
