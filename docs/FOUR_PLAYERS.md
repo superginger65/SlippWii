@@ -396,6 +396,29 @@ slow command. And the loader's start-up hang has a second address (`tools/build.
 build whose BSS began at 801d5860 gave a black screen, and the same sources with 32 bytes of
 padding booted.
 
+## Rolling back in Teams, on 1.10.0-beta.1 (tests only)
+
+The branch `teams` made rollback fit four characters on 1.9.1 (its own copy of this page has the whole history). It is being moved to
+this engine a step at a time. A release still waits for inputs.
+
+**Step 1 (2026-12-29): the delay by the lobby's ping, and a level start** (`test_multi_rollback=3`; `so_multi_rollback_delay`,
+`start_sync_on`). Three bot games each, `--net 21,3 --no-mirror --seed 0 --kernel multi_stream=0`, against the beta as it is with
+`--force-rollback --delay 2` (its replay stream not turned off, but with nobody mirroring):
+
+| | the beta | step 1 |
+|---|---|---|
+| Delay | 2, set | 2, by a ping of 57 to 60 ms |
+| Behind the others at frame 80 (players move from 84) | 69, 55, 48 ms | 2, 4, -7 ms |
+| Behind at frame 150, in play | 24, 28, 49 ms | 4, 3, -8 ms |
+| Polls over 20 ms apart | 0, 1, 0 | 9, 0, 6 |
+| Checksums that differ; replays that match | 0; 6 of 6 | 0; 6 of 6 |
+
+The polls over 20 ms are all from frame 80 to 116, 23 to 24 ms, and no frame took more than 20.4 ms. The engine sends the pad on
+time during a rollback only from frame 120 on (`EARLY_FROM`, rollback.c), so before it the pad of a frame that rolls back leaves some
+8 ms late. The beta had no rollbacks there to show it: so far behind, it had the others' inputs already. Not changed yet.
+
+The picture is still a refresh behind (`direct_wanted` is 0 against several opponents): step 2.
+
 ## If this is picked up again
 
 In the order of what it would give the three PC players:
