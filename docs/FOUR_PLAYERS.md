@@ -496,6 +496,22 @@ other steps stay). At 60 ms it reads 61 to 64, the slowest opponent's: with 62 a
 one of the PC's Dolphins stood still for 0.7 s at frame 129 and all waited (26, 9 and 0 polls over 20 ms apart; in its second game, with no
 such stop, 8 pictures late and a step down), and one at 2 frames, by the limit of 62: no poll and no picture late.
 
+**Against one opponent, and the input delay** (step 4, 2026-12-29): the beta as it is against this branch with all of the above
+(`--fast-anim --fast-trig --mem1-reserve=4`, `test_multi_rollback=3`, `test_multi_direct=1`, `multi_stream=0`), four games each, one run each,
+seed 1. No checksum differed.
+
+| | The beta | This branch |
+|---|---|---|
+| 1v1, `--net 30,5`: polls over 20 ms apart; frames waited | 0; 0 | 0; 0 |
+| The PC's rollbacks a minute, their mean depth | 233, 1.00 | 234, 1.00 |
+| Input delay, `--net 15,3`, delay 1: reading to retrace, median | 40.4 ms | 40.3 ms |
+| Presses at 3 refreshes / at 2 | 252 / 24 | 241 / 28 |
+| Frames shown twice; jumps | 0; 0 | 0; 0 |
+
+The presses at 2 refreshes are the measurement's: a controller was in the port beside the bot (`spread.py` says so), and without those followed
+from a second read all 493 are at 3. On Pokemon Stadium the 1v1 pool had 300 pages against 174 and gave some back once. Not checked yet:
+offline, by a person.
+
 ## If this is picked up again
 
 In the order of what it would give the three PC players:
