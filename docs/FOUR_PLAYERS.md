@@ -509,8 +509,12 @@ seed 1. No checksum differed.
 | Frames shown twice; jumps | 0; 0 | 0; 0 |
 
 The presses at 2 refreshes are the measurement's: a controller was in the port beside the bot (`spread.py` says so), and without those followed
-from a second read all 493 are at 3. On Pokemon Stadium the 1v1 pool had 300 pages against 174 and gave some back once. Not checked yet:
-offline, by a person.
+from a second read all 493 are at 3. On Pokemon Stadium the 1v1 pool had 300 pages against 174 and gave some back once.
+
+**Offline and the delay buttons, a person at the controller** (2026-12-29, the same options with the player's engine): offline Vs. "felt good",
+the player's word; nothing measures it here. The buttons went from 1 to 9 and back, rumble off and on, each in the kernel's log. One Direct
+game against the bot (`--net 15,3`) used the delay set, 1: no poll over 20 ms apart, no checksum differed; it waited 10 frames in two
+stops, the longest 6, not looked into (the PC's Dolphin had been started by hand).
 
 ## If this is picked up again
 
