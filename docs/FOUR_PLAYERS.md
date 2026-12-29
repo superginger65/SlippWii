@@ -516,6 +516,15 @@ the player's word; nothing measures it here. The buttons went from 1 to 9 and ba
 game against the bot (`--net 15,3`) used the delay set, 1: no poll over 20 ms apart, no checksum differed; it waited 10 frames in two
 stops, the longest 6, not looked into (the PC's Dolphin had been started by hand).
 
+**First games with people, over the internet** (2026-12-29, `make_beta.py --teams` 1.10.0-teams.1 from the SD card, three friends on PCs).
+One game on the player's normal SlippWii (1.9.1 on the card that day), one on this build. The player: "night and day", ours "so much better in
+terms of both input delay and even smoothness"; the friends "noticed less rollbacks and freezes". Not blind, and one game each. The normal
+game left no log, so only ours has numbers: Pokemon Stadium, 131 s, 1 delay frame (the lobby's ping 37 ms), 0 frames waited, 0 stalls, 0 of
+6526 checksums differ; 28 polls over 20 ms apart, the longest 40.6 ms, about 9 in 41 s where the bots' Stadium at 60 ms had 0 to 6. The step
+down came in the first seconds (late pictures at frames 217, 244, 248), so nearly all of it was played with the pad read 8 ms earlier.
+Two leads, neither looked into: the MEM1 pool was 32 pages (126 to 162 in the bots' runs), and 13 disc commands took over half a second
+(3 in each of the bots' runs).
+
 ## If this is picked up again
 
 In the order of what it would give the three PC players:
