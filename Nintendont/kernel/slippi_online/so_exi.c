@@ -1245,6 +1245,7 @@ static void check_sums(s32 finalized, u32 checksum, int remotes)
 #define ENGINE_SYNC_EARLY (0x1159F500 + 24)	/* (T_SYNC_EARLY) */
 #define ENGINE_DIRECT (0x1159F500 + 28)	/* (T_DIRECT) */
 #define DIRECT_HOLD_1F 0x800u		/* T_DIRECT bit 11: hold 1 refresh at poll_early_on (f40) */
+#define DIRECT_MULTI 0x1000u		/* T_DIRECT bit 12: more than one opponent */
 #define ENGINE_NET_LATE (0x1159F500 + 12)	/* (T_NET_LATE) */
 #define ENGINE_REFRESH 0x1159FE40	/* (T_REFRESH: the opponent's inputs for a rollback's frames, so_np_publish_refresh; to 0x1159FF60,
 				 * and the receive thread's (T_EARLY) 0x1159FF60-0x1159FF80 and 0x1159FFC0-0x115A0000) */
@@ -1482,10 +1483,10 @@ static void echo_steer(s32 frame, s32 behind)
 static u32 direct_wanted(void)
 {
 	const SoConfig *c = so_client_config();
-	/* (more than one opponent, which only a test rolls back against: never. It goes by one
-	 * opponent's ping and inputs.) */
+	/* (more than one opponent, which only a test rolls back against: never, or as the test says. The
+	 * rest goes by one opponent's ping.) */
 	if (so_np_remote_count() > 1)
-		return 0;
+		return c->test_multi_direct;
 	if (c->rollback_direct != 1)
 		return c->rollback_direct > 1 ? c->rollback_direct - 1 : 0;
 	{
@@ -1499,13 +1500,15 @@ static u32 direct_wanted(void)
 }
 
 /* (the engine's word, as last told: how; in bit 9 the first game against this opponent,
- * bit 10 DIRECT_ANSWER_EARLY, bit 11 DIRECT_HOLD_1F) */
+ * bit 10 DIRECT_ANSWER_EARLY, bit 11 DIRECT_HOLD_1F, bit 12 DIRECT_MULTI) */
 static u32 direct_word(void)
 {
 	u32 word = x.game.direct_mode | (so_np_first_game() ? 0x200 : 0) |
 		(so_client_config()->rollback_answer_early ? 0x400 : 0);
 	if (x.game.startup_hold_1f && (word & 0xFF))
 		word |= DIRECT_HOLD_1F;
+	if (so_np_remote_count() > 1)
+		word |= DIRECT_MULTI;
 	return word;
 }
 
@@ -1834,7 +1837,7 @@ static void on_early_pad(const u8 *p)
 			(int)frame, (unsigned)x.game.er_word_frame, (int)x.game.er_frame);
 	/* (and only for a frame not polled yet: one polled already has its pad with the opponent, or is to be
 	 * polled again after a skip, and a second pad for it is not the one the game plays) */
-	if (!client_up() || !x.game.rb || frame <= 120 || x.game.early_frame || frame <= (s32)x.game.er_word_frame)
+	if (!client_up() || !x.game.rb || frame <= (so_np_remote_count() > 1 ? START_SYNC_LAST : 120) || x.game.early_frame || frame <= (s32)x.game.er_word_frame)
 		return;
 	so_client_lock();
 	ok = so_np_status() == SO_NP_CONNECTED;

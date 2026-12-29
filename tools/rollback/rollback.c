@@ -151,6 +151,7 @@ extern u32 host_hot;			/* (the PC's test: where the DBAT maps it) */
 #define T_HANG_DIAG (T_GAME_FRAMES + 64)	/* uncached, for the kernel's hang report: write faults, dar, srr0, pte, same, spurious, -, -, flushed; HID2 */
 #define T_LC_ON (T_GAME_FRAMES + 52)	/* 1: the locked cache is on (lc_begin): from a game's first use to its end */
 #define T_DIRECT (T_GAME_FRAMES + 28)	/* (its low byte) frames on the screen a refresh sooner (direct_track): 1 from the countdown if the last game's frames fit, 3 the same and only against an opponent already played, 2 always (tests); bit 8 a test's once (not read), bit 9 the first game against this opponent, bit 10 DIRECT_ANSWER_EARLY, bit 11 DIRECT_HOLD_1F: the kernel sets it (rollback_direct) */
+#define DIRECT_MULTI 0x1000u	/* its bit 12: more than one opponent (tests: so_exi.c, rollback_wanted) */
 #define T_SYNC_EARLY (T_GAME_FRAMES + 24)	/* 1: this side is behind, read the pad earlier (sync_early; << 16: how early at most, us): the kernel sets it */
 /* The OS's own: its dispatcher goes by these, whatever the hardware's mask says, so a retrace
  * pending when another interrupt comes would run otherwise */
@@ -3230,8 +3231,12 @@ COLD static void install(Engine *e, u32 wrapper)
  * sends it on, and keeps it: the renewal, when it comes, uses this same pad
  * (pad_shim), and the game goes on as ever. Its frame: the renewal's next one,
  * one past the rollback's end. Not in the first 2 s: the inputs are cleared until
- * the game's start, and the kernel may still make the game wait by time sync. */
+ * the game's start, and the kernel may still make the game wait by time sync. (Several opponents: from
+ * frame 81, as the inputs count from 78 less the delay on and the kernel's last wait is at 80. Such a game is level
+ * from its start, so its first rollbacks come as players start to move, each pad then 8 ms late: 9, 0 and
+ * 6 in three games, all by frame 116, 2026-12-29.) */
 #define EARLY_FROM 120
+#define EARLY_FROM_MULTI 80	/* (so_exi.c has both too) */
 
 static void clamp_stick(u8 *stick)
 {
@@ -3336,7 +3341,7 @@ COLD void rb_early_pad(Engine *e)
 	u32 odb = rd32(SDA_BASE + OFST_R13_ODB_ADDR);
 	s32 frame = (s32)rd32(odb + ODB_ROLLBACK_END_FRAME) + 1;
 	u8 *pad;
-	if (e->early_valid || frame <= EARLY_FROM)
+	if (e->early_valid || frame <= (*SCRATCH_WORD(T_DIRECT) & DIRECT_MULTI ? EARLY_FROM_MULTI : EARLY_FROM))
 		return;	/* (a second retrace in one rollback waits for its renewal) */
 	pad = pad_now(e->early_pad, odb);
 #ifdef RB_NEXT
@@ -4230,6 +4235,8 @@ static int sk_prev_matched(Engine *e, u32 odb, s32 frame)
 #define DIRECT_HOLD_1F 0x800u		/* the kernel's word, bit 11: hold 1 refresh at poll_early_on (f40) */
 #define DIRECT_STEP_WINDOW 600	/* frames: a second frame late within this of the last skip is a step down */
 #define DIRECT_STEP_RAMP 30	/* frames behind, after a step down, while the pad's read moves 8 ms earlier */
+#define DIRECT_MULTI_EVERY 300	/* frames: with several opponents (DIRECT_MULTI) no game goes a refresh behind to its end (Stadium: two
+				 * frames late in the first second of play did it); at step 1 a skip in play at most every so many */
 #define DIRECT_EXCUSED 0xFFFFu	/* direct_run, from a late frame that counts for nothing to its recovery: that starts no
 				 * DIRECT_STEP_WINDOW either, the excuse over by then or not */
 #define DIRECT_RETRY 0x20u	/* direct_is: a run ended in the countdown, to be tried once more at DIRECT_SETTLED. (By
@@ -4367,6 +4374,9 @@ COLD_PROBE static void direct_track(Engine *e)
 			if ((e->direct_step & 3) == 0) {
 				e->direct_step++;
 				e->direct_hold = DIRECT_STEP_RAMP;
+			} else if (*SCRATCH_WORD(T_DIRECT) & DIRECT_MULTI) {
+				if (e->direct_run < DIRECT_MULTI_EVERY)
+					e->direct_hold = (u16)(DIRECT_MULTI_EVERY - e->direct_run);
 			} else {
 				e->direct_step = (u8)((e->direct_step & 0xF0) | 2);
 				e->direct_is |= 8;	/* behind to the game's end */

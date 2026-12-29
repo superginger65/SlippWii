@@ -186,6 +186,8 @@ typedef struct {
 				 * (SlippiNetwork.c, streamHolds) */
 	u8 multi_hold_ms;	/* more than one opponent, waiting: an input late by up to this is waited for within
 				 * the refresh, not a refresh later (so_exi.c, multi_hold) */
+	u8 test_multi_direct;	/* tests: with test_multi_rollback, the frames on the screen a refresh sooner, as against one
+				 * opponent (so_exi.c, direct_wanted): 1 while the frames fit, 2 whatever comes */
 	u8 test_multi_start;	/* tests: 0, a game with several opponents that starts behind them is not made level in
 				 * the countdown (so_exi.c, start_sync_on) */
 	u8 test_multi_rollback;	/* tests: roll back against more than one opponent too (so_exi.c, rollback_wanted):

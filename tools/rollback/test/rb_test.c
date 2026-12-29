@@ -562,6 +562,32 @@ static int test_direct(void)
 	direct_frames(e, 801, 2400, 1, 6);
 	CHECK(!e->direct_skip && FLAG == 0 && e->direct_skips == 3);
 
+	/* several opponents: at step 1 a frame late again is never the game's end level, but the skip waits until
+	 * DIRECT_MULTI_EVERY frames after the last one */
+	direct_game(e, 1 | DIRECT_MULTI);
+	direct_frames(e, 41, 49, 1, 6);
+	direct_take(e);
+	direct_frames(e, 50, 500, 0, 6);
+	direct_frames(e, 501, 502, 1, 21);
+	direct_take(e);
+	direct_frames(e, 503, 600, 0, 6);
+	direct_frame(e, 601, 1, 21);
+	CHECK(e->direct_step == 0x01);
+	direct_frames(e, 602, 640, 1, 6);
+	CHECK(e->direct_skip == 1 && e->direct_skips == 3);
+	direct_take(e);
+	direct_frames(e, 641, 700, 0, 6);
+	direct_frame(e, 701, 1, 30);
+	CHECK(e->direct_step == 0x01 && !(e->direct_is & 8) && (e->direct_is & DIRECT_RELEVEL));
+	direct_frames(e, 702, 900, 1, 6);
+	CHECK(!e->direct_skip && e->direct_skips == 3);
+	direct_frames(e, 901, 960, 1, 6);
+	CHECK(e->direct_skip == 1 && e->direct_skips == 4);
+	direct_take(e);
+	direct_frames(e, 961, 1400, 0, 6);
+	direct_frames(e, 1401, 1402, 1, 30);	/* (long after the last: at once) */
+	CHECK(e->direct_skip == 1 && e->direct_skips == 5 && e->direct_step == 0x01);
+
 	/* the next game against the same opponent: step 0 again, nothing carried from the game before */
 	direct_game(e, 1);
 	CHECK(e->direct_step == 0x00 && e->deep_game == 0);
