@@ -4283,6 +4283,12 @@ static void direct_log(Engine *e, u32 what)
 #define direct_log(e, what) ((void)0)
 #endif
 
+/* tests (build_online_boot.py --late-at): the frames of the first eight of direct_overruns, in T_DIRECT_LOG's place */
+#define T_LATE_AT (T_PROF + 0x700)
+#if defined(RB_LATE_AT) && defined(RB_DIRECT_LOG)
+#error --late-at and --latency use the same place
+#endif
+
 COLD_PROBE static void direct_track(Engine *e)
 {
 	u32 mode = e->poll_cb ? *SCRATCH_WORD(T_DIRECT) & 0xFF : 0;	/* (poll_cb: in a game the engine runs) */
@@ -4354,6 +4360,10 @@ COLD_PROBE static void direct_track(Engine *e)
 	}
 	if ((e->direct_is & 1) && mode != 2) {	/* a run level has ended */
 		direct_log(e, 1);
+#ifdef RB_LATE_AT
+		if (e->direct_overruns < 8)
+			t32(T_LATE_AT)[e->direct_overruns] = e->game_frames;
+#endif
 		if (e->direct_overruns < 0xFF)
 			e->direct_overruns++;
 		e->direct_is &= 0xE;
@@ -6230,6 +6240,15 @@ COLD static void report(Engine *e)
 		put_su('/', e->direct_step >> 4);	/* (direct_track's step: began, ended) */
 		put_u(e->direct_step & 15);
 		say();
+#ifdef RB_LATE_AT
+		{	/* "rb la <frame> ...": when the first runs level ended (direct_overruns) */
+			int i;
+			out_rb(('l' << 8) | 'a');
+			for (i = 0; i < 8 && i < e->direct_overruns; i++)
+				put_su(' ', t32(T_LATE_AT)[i]);
+			say();
+		}
+#endif
 #if defined(RB_NEXT) && !defined(RB_DIRECT_LOG)
 		{	/* rb_refresh (Rf): "rb rf <mode> <checked>/<own input>/<changed>/<newest, changed>", then
 			 * "<none come>/<past the answer's>/<read while written>/<rolled back to one changed>/<from the

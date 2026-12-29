@@ -205,6 +205,8 @@ def main():
     ap.add_argument('--rollback-walk', action='store_true',
                     help="tests: the engine walks the game's allocators' free lists after each load, before each capture "
                          "and at each frame's end, and says when one is first wrong (rollback.c, RB_WALK)")
+    ap.add_argument('--late-at', action='store_true',
+                    help='tests: the report says at which frames pictures came late in level play (rollback.c, RB_LATE_AT)')
     ap.add_argument('--mem1-reserve', type=int, metavar='KIB',
                     help="the savestate engine leaves the game's heap this much, not 512 KiB (tests: 4 makes the heap run "
                          'out, and the engine give pages back, on stages whose heap is small)')
@@ -296,6 +298,7 @@ def main():
                                    (['RB_EV'] if args.marker_events or args.rollback_fs else []) +
                                    (['RB_FS'] if args.rollback_fs else []) +
                                    (['RB_NO_QUIET'] if args.no_quiet else []) +
+                                   (['RB_LATE_AT'] if args.late_at else []) +
                                    ([f'MEM1_RESERVE={args.mem1_reserve * 1024}u'] if args.mem1_reserve is not None else []) +
                                    (['RB_HWTEST'] if args.rollback_hwtest else []) +
                                    (['RB_DIRECT_LOG', 'RB_NO_DX'] if args.latency else []) +

@@ -381,8 +381,7 @@ u32 so_direct_in_game(SoDirectGame *g, u32 tick, const SoPingMid *ping, s32 limi
 
 static u32 delay_for(u32 ping_ms)
 {
-	u32 frames = (ping_ms * 500 + 10000) / SO_FRAME_US;
-	return frames ? frames : 1;
+	return ping_ms <= SO_MULTI_ONE_MS ? 1 : (ping_ms * 500 + 10000) / SO_FRAME_US;
 }
 
 u32 so_multi_rollback_delay(u32 ping_ms, u32 was)

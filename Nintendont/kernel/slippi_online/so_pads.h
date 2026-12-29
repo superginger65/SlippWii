@@ -230,10 +230,11 @@ u32 so_direct_in_game(SoDirectGame *g, u32 tick, const SoPingMid *ping, s32 limi
 /* ---- more than one opponent, rolling back: the delay by the ping ----------- */
 
 /* The delay frames for the lobby's slowest opponent's round trip, as its pads' acks give it:
- * (ping / 2 + 10 ms) / 16.7 ms, whole frames, at least 1. So 1 to 46 ms, 2 to 80, 3 to 113,
- * 4 to 146 (docs/FOUR_PLAYERS.md: measured from 43 to 110 ms, and 1 against 2 at 60 ms played blind).
+ * 1 to 62 ms, then (ping / 2 + 10 ms) / 16.7 ms, whole frames: 2 to 80, 3 to 113, 4 to 146
+ * (docs/FOUR_PLAYERS.md: 1 against 2 at 58 ms played blind, 1 at 60 ms by bots; 1 to 46 ms until 2026-12-29).
  * `was`: the lobby's last game's delay, 0 for its first. It stays until the ping is 4 ms past the
  * edge, so that a ping at an edge does not make one game differ from the next. */
+#define SO_MULTI_ONE_MS 62
 u32 so_multi_rollback_delay(u32 ping_ms, u32 was);
 
 /* ---- an opponent's games ------------------------------------------------- */
