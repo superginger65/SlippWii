@@ -415,9 +415,27 @@ this engine a step at a time. A release still waits for inputs.
 
 The polls over 20 ms are all from frame 80 to 116, 23 to 24 ms, and no frame took more than 20.4 ms. The engine sends the pad on
 time during a rollback only from frame 120 on (`EARLY_FROM`, rollback.c), so before it the pad of a frame that rolls back leaves some
-8 ms late. The beta had no rollbacks there to show it: so far behind, it had the others' inputs already. Not changed yet.
+8 ms late. The beta had no rollbacks there to show it: so far behind, it had the others' inputs already. Step 2 changes it.
 
 The picture is still a refresh behind (`direct_wanted` is 0 against several opponents): step 2.
+
+**Step 2 (2026-12-29): A, inputs on time from frame 81 (`EARLY_FROM_MULTI`); B, the picture a refresh sooner as well**
+(`test_multi_direct=1`, `DIRECT_MULTI`). The same three games' settings, one seed:
+
+| | step 1 | A | B |
+|---|---|---|---|
+| Polls over 20 ms apart | 9, 0, 6 | 0, 0, 0 | 0, 0, 0 |
+| A frame with no rollback | 16.6 ms | 16.6 ms | 6.8 to 7.1 ms |
+| A frame with a rollback of one | 16.4 to 16.5 ms | 16.4 to 16.5 ms | 11.1 to 11.8 ms |
+| ... of two (few: 6 to 9 in the three games) | none | 14.5 to 17.5 ms | 13.9 to 16.6 ms |
+| A save / a load | 1.5 to 1.9 / 1.9 to 2.2 ms | 1.6 to 1.7 / 1.9 to 2.1 ms | 1.2 to 1.4 / 1.3 to 1.5 ms |
+| Frames shown a refresh behind | all | all | 9 a game, in the countdown |
+| Checksums that differ; replays that match | 0; 6 of 6 | 0; 6 of 6 | 0; 6 of 6 |
+
+In step 1 and A the frame's time has its wait for a free frame buffer in it, so only B's is its work. B left one picture out a game, in the
+countdown, lost no level play and stayed at step 0, the least lag. Its 10 frames a game over 16.7 ms are about the 9 before that skip.
+Not known: why the `teams` branch, also level, reads 14.2 ms for a frame with no rollback. Not tried yet: 1 delay frame at this ping,
+other seeds, Pokemon Stadium, Party, a person's hands.
 
 ## If this is picked up again
 
