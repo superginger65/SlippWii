@@ -481,6 +481,21 @@ speedups and `--mem1-reserve=4`; the order drawn by a script and shown after the
 No poll over 20 ms apart, no checksum differed, and no step down in any round: the change felt in round 1 is not that rule's, and nothing
 in the log explains it (it has the number of late pictures, not when they came).
 
+**1 delay frame to 60 ms by the rule** (2026-12-29, `--ping-rollback --net 24,3`, both speedups, `--mem1-reserve=4`, `--late-at`; three bot
+games each, no checksum differed, all replays match). `so_multi_rollback_delay` gives 1 frame to a reading of 66 ms (46 before; its
+other steps stay). At 60 ms it reads 61 to 64, the slowest opponent's: with 62 as the limit one lobby got 1 frame and the next 2.
+
+| | Usual stages | Pokemon Stadium |
+|---|---|---|
+| Polls over 20 ms apart | 0, 0, 0 | 4, 6, 0 |
+| Pictures late in level play | 3, 0, 0 | 3, 9, 0 |
+| Passes over a refresh | 106, 24, 28 | 42, 166, 13 |
+| Games with a step down | 1 of 3 | 2 of 3 |
+
+(Stadium with 62 as the limit; the rule gave it 1 frame in all three games.) Left out: a run whose first game was not the Wii's to judge, as
+one of the PC's Dolphins stood still for 0.7 s at frame 129 and all waited (26, 9 and 0 polls over 20 ms apart; in its second game, with no
+such stop, 8 pictures late and a step down), and one at 2 frames, by the limit of 62: no poll and no picture late.
+
 ## If this is picked up again
 
 In the order of what it would give the three PC players:
