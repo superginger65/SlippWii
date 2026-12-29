@@ -434,8 +434,21 @@ The picture is still a refresh behind (`direct_wanted` is 0 against several oppo
 
 In step 1 and A the frame's time has its wait for a free frame buffer in it, so only B's is its work. B left one picture out a game, in the
 countdown, lost no level play and stayed at step 0, the least lag. Its 10 frames a game over 16.7 ms are about the 9 before that skip.
-Not known: why the `teams` branch, also level, reads 14.2 ms for a frame with no rollback. Not tried yet: 1 delay frame at this ping,
-other seeds, Pokemon Stadium, Party, a person's hands.
+Not known: why the `teams` branch, also level, reads 14.2 ms for a frame with no rollback. Not tried yet: Party, a person's hands.
+
+**1 delay frame at 56 to 57 ms, step 2's B** (2026-12-29, `--force-rollback --delay 1 --net 21,3`, `test_multi_direct=1`, `multi_stream=0`;
+three games each; no checksum differed, all 12 replays match). Nearly every frame rolls back at this delay:
+
+| | Usual stages, seed 0 | Pokemon Stadium, seed 1 |
+|---|---|---|
+| Polls over 20 ms apart | 3, 3, 0 | 2, 3, 0 |
+| Pictures late in level play (one shown twice, the next left out) | 3, 4, 1 | 6, 5, 1 |
+| A step down in the game (the pad read 8.3 ms earlier to its end) | the first | the first two |
+| A frame with a rollback of one | 11.0 to 12.2 ms | 12.0 to 14.4 ms |
+| ... of two (7 to 10 % of frames; Stadium 1 to 6 %) | 14.4 to 16.2 ms | 15.1 to 18.1 ms |
+
+The `teams` branch had 40, 64 and 41 polls over 20 ms here with the picture level (Final Destination, seed 0), and 30, 25 and 4 with it a
+refresh behind. What is left: in three games of six the player's lag grew by 8.3 ms partway, a change a player may feel.
 
 ## If this is picked up again
 
