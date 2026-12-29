@@ -1631,7 +1631,7 @@ static void test_startup_hold_open(void)
 
 static void test_multi_rollback_delay(void)
 {
-	static const u32 edge[] = { 63, 81, 114, 147 };	/* the first ping of 2, 3, 4 and 5 frames */
+	static const u32 edge[] = { 67, 81, 114, 147 };	/* the first ping of 2, 3, 4 and 5 frames */
 	u32 i;
 	CHECK_INT(so_multi_rollback_delay(0, 0), 1);
 	for (i = 0; i < 4; i++) {
