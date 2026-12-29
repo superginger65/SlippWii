@@ -778,6 +778,20 @@ static void test_time_sync(void)
 	so_time_sync_reset(&s);
 	so_time_sync_add(&s, 77);
 	CHECK_INT(so_time_sync_offset(&s, &valid), 77);
+	/* The newest three alone: none under three, one odd one of them ignored, round the ring's end too. */
+	so_time_sync_recent(&s, &valid);
+	CHECK_INT(valid, 0);
+	for (i = 0; i < 29; i++)
+		so_time_sync_add(&s, -60000);
+	so_time_sync_add(&s, 9000);
+	CHECK_INT(so_time_sync_recent(&s, &valid), -60000);
+	CHECK_INT(valid, 1);
+	so_time_sync_add(&s, 1000000);
+	CHECK_INT(so_time_sync_recent(&s, &valid), 9000);
+	so_time_sync_add(&s, 8000);
+	CHECK_INT(so_time_sync_recent(&s, &valid), 9000);
+	so_time_sync_add(&s, 7000);
+	CHECK_INT(so_time_sync_recent(&s, &valid), 8000);
 	/* We sent frame 100 at t=1 s; their frame 100 arrives 10 ms later with
 	 * a 4 ms ping: they sent it 8 ms after us, so we are 8 ms ahead. */
 	CHECK_INT(so_time_sync_sample(1010000, 4000, 100, 100, 1000000), 8000);
@@ -1613,6 +1627,25 @@ static void test_startup_hold_open(void)
 	so_start_steer_step(&st, 38, 12000, SO_ECHO_US, 7000, 1);
 	CHECK_INT(so_startup_hold_open(&st, 39, 39), 1);
 	CHECK_INT(so_startup_hold_open(&st, 39, 40), 0);
+}
+
+static void test_multi_rollback_delay(void)
+{
+	static const u32 edge[] = { 47, 81, 114, 147 };	/* the first ping of 2, 3, 4 and 5 frames */
+	u32 i;
+	CHECK_INT(so_multi_rollback_delay(0, 0), 1);
+	for (i = 0; i < 4; i++) {
+		CHECK_INT(so_multi_rollback_delay(edge[i] - 1, 0), i + 1);
+		CHECK_INT(so_multi_rollback_delay(edge[i], 0), i + 2);
+		/* the lobby's next games: the same until 4 ms past the edge, either way */
+		CHECK_INT(so_multi_rollback_delay(edge[i] + 3, i + 1), i + 1);
+		CHECK_INT(so_multi_rollback_delay(edge[i] + 4, i + 1), i + 2);
+		CHECK_INT(so_multi_rollback_delay(edge[i] - 4, i + 2), i + 2);
+		CHECK_INT(so_multi_rollback_delay(edge[i] - 5, i + 2), i + 1);
+	}
+	/* a ping that has gone somewhere else altogether: by itself */
+	CHECK_INT(so_multi_rollback_delay(107, 1), 3);
+	CHECK_INT(so_multi_rollback_delay(30, 4), 1);
 }
 
 static void test_direct_mode(void)
@@ -3166,6 +3199,7 @@ int main(void)
 	RUN(test_ack_timers);
 	RUN(test_time_sync);
 	RUN(test_direct_mode);
+	RUN(test_multi_rollback_delay);
 	RUN(test_echo_steer);
 	RUN(test_echo_room);
 	RUN(test_echo_pull);

@@ -186,7 +186,11 @@ typedef struct {
 				 * (SlippiNetwork.c, streamHolds) */
 	u8 multi_hold_ms;	/* more than one opponent, waiting: an input late by up to this is waited for within
 				 * the refresh, not a refresh later (so_exi.c, multi_hold) */
-	u8 test_multi_rollback;	/* tests: roll back against more than one opponent too (so_exi.c, rollback_wanted) */
+	u8 test_multi_start;	/* tests: 0, a game with several opponents that starts behind them is not made level in
+				 * the countdown (so_exi.c, start_sync_on) */
+	u8 test_multi_rollback;	/* tests: roll back against more than one opponent too (so_exi.c, rollback_wanted):
+				 * 1 at the player's own delay, 2 at the lobby's (lobby_delay), for late inputs only,
+				 * 3 at the one its ping gives a game that rolls back (so_pads.h, so_multi_rollback_delay) */
 	u8 test_hand;		/* tests: the bot plays as a hand on a controller (run_sweep.py --hand), and the input suggestions'
 				 * SI answers are that controller's (so_exi.c, hand_pad) */
 	u8 test_pad_record;	/* tests: each poll whose pad is not the controller's answer at the game's read is

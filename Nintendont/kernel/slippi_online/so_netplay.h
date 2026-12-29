@@ -82,7 +82,7 @@ void so_np_stop(void);
 
 SoNpStatus so_np_status(void);
 u8 so_np_remote_count(void);
-u32 so_np_slowest_ping_ms(void);	/* the lobby's slowest opponent: its round trip */
+u32 so_np_slowest_ping_ms(u32 pad_more_ms);	/* the lobby's slowest opponent: its round trip */
 u8 so_np_local_player_idx(void);
 int so_np_is_decider(void);
 /* Remote index (0..count-1) <-> player index (0..3). */
@@ -154,6 +154,8 @@ void so_np_remote_checksum(int remote, s32 *frame, u32 *checksum);
 
 /* How far we run ahead of the slowest opponent (CalcTimeOffsetUs); 0 when every opponent is a bot. */
 s32 so_np_time_offset_us(void);
+/* The same by the newest samples alone (so_time_sync_recent) */
+s32 so_np_recent_offset_us(void);
 u32 so_np_ping_us(int remote);	/* (the last pad's round trip, as it was) */
 /* The first opponent's last round trips and their middle, and how many since so_np_start_game: a game's timing
  * goes by these (so_exi.c, direct_wanted). */

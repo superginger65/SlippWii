@@ -33,6 +33,7 @@ void so_config_defaults(SoConfig *config)
 	config->online_main_priority = 0x7C;
 	config->online_loop_us = 500;
 	config->multi_delay_room_ms = 20;
+	config->test_multi_start = 1;
 	config->multi_hold_ms = 4;	/* (2026-11-19, 64 Teams games: 30% fewer frames waited at 144 ms, the same elsewhere) */
 	config->multi_stream = 100;	/* (1 in config.ini: a send a frame, as it was; 0: not while the game runs) */
 	config->rollback_direct = 1;	/* (on since 1.4.0-beta.3; 0 in config.ini is the off-switch) */
@@ -217,7 +218,8 @@ static int apply(SoConfig *c, const char *key, const char *value)
 	RANGED("test_drop_pct", test_drop_pct, 0, 90)
 	RANGED("rollback", rollback, 0, 1)
 	RANGED("test_lag_frames", test_lag_frames, 0, 6)
-	RANGED("test_multi_rollback", test_multi_rollback, 0, 1)
+	RANGED("test_multi_rollback", test_multi_rollback, 0, 3)
+	RANGED("test_multi_start", test_multi_start, 0, 1)
 	RANGED("test_hand", test_hand, 0, 1)
 	RANGED("test_pad_record", test_pad_record, 0, 1)
 	RANGED("multi_delay_room_ms", multi_delay_room_ms, 0, 60)

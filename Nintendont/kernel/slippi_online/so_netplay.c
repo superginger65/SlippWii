@@ -1891,7 +1891,7 @@ void so_np_remote_checksum(int remote, s32 *frame, u32 *checksum)
 	*checksum = np->checksum[remote];
 }
 
-s32 so_np_time_offset_us(void)
+static s32 offset_by(s32 (*of)(const SoTimeSync *s, int *valid))
 {
 	s32 best = 0;
 	int i, have = 0, valid;
@@ -1904,7 +1904,7 @@ s32 so_np_time_offset_us(void)
 		s32 offset;
 		if (!np->player_active[so_np_remote_player_idx(i)])
 			continue;
-		offset = so_time_sync_offset(&np->time_sync[i], &valid);
+		offset = of(&np->time_sync[i], &valid);
 		if (!valid)
 			continue;
 		if (!have || offset < best)
@@ -1912,6 +1912,16 @@ s32 so_np_time_offset_us(void)
 		have = 1;
 	}
 	return best;
+}
+
+s32 so_np_time_offset_us(void)
+{
+	return offset_by(so_time_sync_offset);
+}
+
+s32 so_np_recent_offset_us(void)
+{
+	return offset_by(so_time_sync_recent);
 }
 
 u32 so_np_ping_us(int remote)
@@ -1936,8 +1946,9 @@ u32 so_np_unacked_over_us(int remote)
  * of its pings, every half second from the connection on, and for each message of the lobby's). Not
  * ENet's mean: it starts at 500 ms and comes down an eighth of the way a sample, so a lobby of 5 s
  * still read 170 ms over (the first game of one took a delay of 6 frames at 60 ms of ping). Called
- * with each of the lobby's match state answers, which is what keeps the shortest. */
-u32 so_np_slowest_ping_ms(void)
+ * with each of the lobby's match state answers, which is what keeps the shortest. pad_more_ms: added
+ * to ENet's, for a caller that goes by the pads' own (longer: a pad waits for the frame it is acked in). */
+u32 so_np_slowest_ping_ms(u32 pad_more_ms)
 {
 	u32 most = 0;
 	int i;
@@ -1947,7 +1958,8 @@ u32 so_np_slowest_ping_ms(void)
 		u32 sample = np->server[i] ? np->server[i]->sampleRoundTripTime : 0, ms;
 		if (sample && (!np->lobby_rtt_ms[i] || sample < np->lobby_rtt_ms[i]))
 			np->lobby_rtt_ms[i] = (u16)(sample > 0xFFFF ? 0xFFFF : sample);
-		ms = np->ping_smooth_us[i] ? np->ping_smooth_us[i] / 1000 : np->lobby_rtt_ms[i];
+		ms = np->ping_smooth_us[i] ? np->ping_smooth_us[i] / 1000 :
+			np->lobby_rtt_ms[i] ? np->lobby_rtt_ms[i] + pad_more_ms : 0;
 		if (ms > most)
 			most = ms;
 	}

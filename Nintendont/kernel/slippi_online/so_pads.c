@@ -270,6 +270,23 @@ s32 so_time_sync_offset(const SoTimeSync *s, int *valid)
 	return (s32)(sum / (s64)(n - 2 * trim));
 }
 
+s32 so_time_sync_recent(const SoTimeSync *s, int *valid)
+{
+	s32 a, b, c;
+	*valid = s->count >= 3;
+	if (!*valid)
+		return 0;
+	a = s->samples[(s->next + SO_TIME_SYNC_SAMPLES - 1) % SO_TIME_SYNC_SAMPLES];
+	b = s->samples[(s->next + SO_TIME_SYNC_SAMPLES - 2) % SO_TIME_SYNC_SAMPLES];
+	c = s->samples[(s->next + SO_TIME_SYNC_SAMPLES - 3) % SO_TIME_SYNC_SAMPLES];
+	if (a > b) {
+		s32 t = a;
+		a = b;
+		b = t;
+	}
+	return c < a ? a : c > b ? b : c;
+}
+
 s32 so_time_sync_sample(u64 arrived_us, u32 ping_us, s32 remote_frame, s32 local_frame, u64 local_sent_us)
 {
 	s64 remote_sent_us = (s64)arrived_us - (s64)(ping_us / 2);
@@ -358,6 +375,25 @@ u32 so_direct_in_game(SoDirectGame *g, u32 tick, const SoPingMid *ping, s32 limi
 	g->was = state;
 	g->sure = begun || ping->game >= SO_PING_SURE;
 	return word;
+}
+
+/* ---- more than one opponent, rolling back: the delay by the ping ----------- */
+
+static u32 delay_for(u32 ping_ms)
+{
+	u32 frames = (ping_ms * 500 + 10000) / SO_FRAME_US;
+	return frames ? frames : 1;
+}
+
+u32 so_multi_rollback_delay(u32 ping_ms, u32 was)
+{
+	const u32 stay = 4;
+	u32 want = delay_for(ping_ms);
+	if (was && want > was && delay_for(ping_ms > stay ? ping_ms - stay : 0) <= was)
+		return was;
+	if (was && want < was && delay_for(ping_ms + stay) >= was)
+		return was;
+	return want;
 }
 
 /* ---- an opponent's games ------------------------------------------------- */

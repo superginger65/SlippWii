@@ -79,11 +79,13 @@ def build_wii(run_dir, plan, args, ip):
     # (no stall profiler: a player's build has none, and with it the boot codes no longer fit, 2026-11-20)
     if args.net:
         opts += ['--kernel', 'lan_ip=127.0.0.2']  # the address the others are given for it: the relay's
-    if args.delay != 2:
+    if args.delay != 1:
         opts += ['--kernel', f'delay={args.delay}']
     if not args.lockstep:
         opts += ['--rollback', str(args.lag)]
-    if args.lag or args.force_rollback:
+    if args.ping_rollback:
+        opts += ['--kernel', 'test_multi_rollback=3']
+    elif args.lag or args.force_rollback:
         opts += ['--kernel', 'test_multi_rollback=1']
     for kv in args.kernel:
         opts += ['--kernel', kv]
@@ -193,6 +195,19 @@ def leave_check(run_dir, args):
                   f'character out of the game from frame {out}, and played on.')
 
 
+def wii_check(run_dir):
+    """What the Wii's log says is wrong with its games, or None. It sets its checksums against every opponent's
+    as it plays: with --no-mirror that is the only check of the Wii itself, the replays being the Dolphins'."""
+    log = run_dir / 'wii.log'
+    if not log.exists():
+        return "no log from the Wii, so nothing says that its games were the others'"
+    differ = re.findall(r"checksum differs at frame (-?\d+): ours \w+, player (\d+)'s", log.read_text(encoding='utf-8', errors='replace'))
+    if differ:
+        return (f"DESYNC: the Wii's checksums differed from the other players' {len(differ)} times "
+                f'(first at frame {differ[0][0]}, from player {differ[0][1]})')
+    return None
+
+
 def report(run_dir, args, plan, failure, cpu, returned):
     """Each game: every player's replay against the first Dolphin's."""
     names = ['the Wii' if args.wii_ip else 'Dolphin 1'] + [f'Dolphin {k + 1}' for k in range(1, args.players)]
@@ -214,7 +229,7 @@ def report(run_dir, args, plan, failure, cpu, returned):
             if k == 1:
                 continue
             if i >= len(games[k]) or ref is None:
-                cells.append('no replay')
+                cells.append('not recorded (--no-mirror)' if k == 0 and args.wii_ip and args.no_mirror else 'no replay')
                 continue
             out = subprocess.run([sys.executable, ROOT / 'tools/slp_compare.py', games[k][i], ref, '--context', '2'],
                                  capture_output=True, text=True).stdout
@@ -236,7 +251,8 @@ def report(run_dir, args, plan, failure, cpu, returned):
         rows.append(f'| {i + 1} | {stage} | ' + ' / '.join(char_name(c) + t for c, t in zip(chars, teams))
                     + f' | {frames_of(ref) if ref else ""} | '
                     + ' | '.join(cells) + ' |')
-    lines += [f'{n} games; {compared} replays compared with Dolphin 2\'s: {match} match, {compared - match} do not.', '',
+    lines += [f'{n} games; {compared} replays compared with Dolphin 2\'s: {match} match, {compared - match} do not.'
+              + (" The Wii's own replays were not recorded (--no-mirror)." if args.wii_ip and args.no_mirror else ''), '',
               '| # | Stage | Ports 1-4 | Frames | ' + ' | '.join(names[k] for k in range(args.players) if k != 1) + ' |',
               '|---|---|---|---|' + '---|' * (args.players - 1), *rows, '']
     for k in range(args.players):
@@ -291,6 +307,8 @@ def main():
                          'more than one opponent: this is the build that cannot do otherwise)')
     ap.add_argument('--force-rollback', action='store_true',
                     help='the Wii rolls back against its three opponents (test_multi_rollback): what that costs')
+    ap.add_argument('--ping-rollback', action='store_true',
+                    help="the Wii rolls back at the delay the lobby's ping gives it (test_multi_rollback=3)")
     ap.add_argument('--lag', type=int, default=0, choices=range(0, 7), metavar='FRAMES',
                     help="rolling back: the Wii is shown its opponents' inputs this many frames late (test_lag_frames), "
                          'so every change of an input is a rollback that deep: what its frames then cost '
@@ -299,8 +317,8 @@ def main():
     ap.add_argument('--net', metavar='DELAY[,JITTER[,LOSS]]',
                     help='play through lobby_relay.py: a one-way delay and jitter (ms) and loss (percent) between '
                          'every two players, as on an internet connection')
-    ap.add_argument('--delay', type=int, default=2, choices=range(1, 10), metavar='FRAMES',
-                    help="the Wii's input delay (Slippi's delay frames; 2 as Slippi's standard)")
+    ap.add_argument('--delay', type=int, default=1, choices=range(1, 10), metavar='FRAMES',
+                    help="the Wii's input delay in frames (1: a player's default, which on a Wii is what 2 is on a PC)")
     ap.add_argument('--no-mirror', action='store_true',
                     help="timing runs: no replay stream from the Wii, so its replays are not compared (what a player's "
                          "Wii does; the Wii's own count of the frames whose checksums matched is in its log)")
@@ -310,6 +328,9 @@ def main():
     ap.add_argument('--stages', metavar='ID,ID,...',
                     help="the stages the lobby server allows (its own list without this): one id, and every game is "
                          "on that stage (8: Yoshi's Story)")
+    ap.add_argument('--frozen', action='store_true',
+                    help="with --stages 3: Pokemon Stadium frozen by Slippi's own toggle, from the second game on (the "
+                         "first game's stage is the server's: never frozen)")
     ap.add_argument('--next', action='store_true',
                     help="Slippi's development Dolphin (what comes after 3.6.4) and, for the Wii, a build that speaks "
                          'that version (run_sweep.py --next)')
@@ -318,10 +339,13 @@ def main():
     ap.add_argument('--capture-card', default='auto', choices=['auto', *capture_card.CARDS],
                     help='with --capture: the card (capture_card.py); auto takes the one plugged in')
     ap.add_argument('--skip-build', help="reuse this run directory's build")
+    ap.add_argument('--build-to', help='only build, into this directory (for --skip-build later)')
     ap.add_argument('--kernel', action='append', default=[], metavar='KEY=VALUE', help="a line for the Wii's config.ini")
     ap.add_argument('--boot-arg', action='append', default=[], metavar='OPTION',
                     help='one more option for tools/build_online_boot.py')
     args = ap.parse_args()
+    if args.ping_rollback and (args.lockstep or args.lag or args.force_rollback):
+        ap.error('--ping-rollback is one of its own: not with --lockstep, --lag or --force-rollback')
     if rs.lane.LANE != 1:
         sys.exit(f'lane {rs.lane.LANE}: lobby runs are on lane 1 only (their addresses and ports are fixed)')
     args.next = args.next or rs.slippi_version.next_release()
@@ -332,13 +356,26 @@ def main():
     rs.take_lock()
     ip = rs.pc_ip()
     plan = make_plan(args.rounds, args.players)
-    run_dir = Path(args.skip_build or rs.OUT / 'runs' / time.strftime('%Y%m%d-%H%M%S'))
+    if args.stages:  # (the first game's stage is the server's; the bots choose the later ones)
+        picks = {sid: css for css, (_, sid) in rs.STAGES.items() if not css & 0x40}
+        allowed = [picks[int(s)] for s in args.stages.split(',') if int(s) in picks]
+        if allowed:
+            plan = [(c, allowed[i % len(allowed)]) for i, (c, _) in enumerate(plan)]
+    if args.frozen:  # (Z once, by the first who picks: the game then keeps the choice, and a second Z would undo it)
+        i = next((i for i, (_, stage) in enumerate(plan) if i and stage == 18), None)
+        if i is None:
+            ap.error('--frozen: no game after the first is on Pokemon Stadium (--stages 3)')
+        plan[i] = (plan[i][0], 0x40 | 18)
+    run_dir = Path(args.skip_build or args.build_to or rs.OUT / 'runs' / time.strftime('%Y%m%d-%H%M%S'))
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / 'plan.json').write_text(json.dumps(plan))
     if not args.skip_build:
         autoplay_codes(run_dir, plan, args)
         if args.wii_ip:
             build_wii(run_dir, [(c[0], c[1], s) for c, s in plan], args, ip)
+    if args.build_to:
+        rs.LOCK.unlink(missing_ok=True)
+        return
     rs.kill_leftovers()
     # seats: the server gives ports in this order of connect codes
     seats = seats_of(args)
@@ -489,6 +526,9 @@ def main():
         problem, said = leave_check(run_dir, args)
         failure = failure or problem
         returned = f'{returned or ""} {said}'.strip()
+    if args.wii_ip:
+        problem = wii_check(run_dir)
+        failure = '; '.join(filter(None, (failure, problem))) or None
     if failure:
         (run_dir / 'failure.txt').write_text(failure + '\n', encoding='utf-8')
     report(run_dir, args, plan, failure, cpu, returned)

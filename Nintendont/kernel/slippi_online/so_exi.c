@@ -398,6 +398,8 @@ static struct {
 	SoStartWatch start;	/* a game set up and not yet polled (so_exi_start_watch) */
 	u32 game_rng;	/* the game's random seed as this console set it up (say_setup: for a desync's report) */
 	u8 multi_more;	/* more than one opponent: frames added to the delay after a game that waited (lobby_delay) */
+	u8 multi_last;	/* test_multi_rollback=3: the lobby's last game's delay by its ping, 0 before the first */
+	u16 multi_ping_ms;	/* ... and the ping the next one's goes by */
 	int drive_runs;	/* the drive's runs since the last game still to log, a line a poll */
 	u8 poll_delay;	/* the last 0xB0's delay (diagnostics: a change is logged) */
 	u8 direct_was;	/* so_direct_band() state of the last game (bit 7 = step 1), reset between connections */
@@ -546,7 +548,7 @@ static void cleanup(void)
 	x.sent_chat = 0;
 	x.last_frame = 0;	/* the next frame 1 starts a game */
 	so_sw_clear(&x.start);
-	x.multi_more = 0;	/* (a new lobby starts from its ping again) */
+	x.multi_more = x.multi_last = 0;	/* (a new lobby starts from its ping again) */
 	x.direct_was = 0;
 	last_poll_hw = 0;
 	x.b0_done_pending = 0;
@@ -869,13 +871,18 @@ static struct {
  * 290 to 590. */
 #define MULTI_DELAY_MOST 8
 #define MULTI_WAITS_MORE 4
+#define PAD_PING_MORE_MS 8	/* a pad's round trip over ENet's shortest: 6 to 10 ms, pings of 45 to 133 (2026-12-28) */
 static u8 lobby_delay(int remotes)
 {
 	u8 delay = so_client_config()->delay;
 	u32 want;
-	if (remotes <= 1 || so_client_config()->test_multi_rollback)
+	if (remotes <= 1 || so_client_config()->test_multi_rollback == 1)
 		return delay;
-	want = (so_np_slowest_ping_ms() / 2 + so_client_config()->multi_delay_room_ms) * 1000 / FRAME_US + 1 + x.multi_more;
+	if (so_client_config()->test_multi_rollback == 3) {
+		x.multi_ping_ms = (u16)so_np_slowest_ping_ms(PAD_PING_MORE_MS);
+		want = so_multi_rollback_delay(x.multi_ping_ms, x.multi_last);
+	} else
+		want = (so_np_slowest_ping_ms(0) / 2 + so_client_config()->multi_delay_room_ms) * 1000 / FRAME_US + 1 + x.multi_more;
 	if (want > MULTI_DELAY_MOST)
 		want = MULTI_DELAY_MOST;
 	return want > delay ? (u8)want : delay;
@@ -973,7 +980,8 @@ static int multi_level(s32 frame, const s32 *heads, int remotes)
  * input changing. Measured 2026-11-14 on a LAN with every input shown a frame late
  * (lobby.py --lag 1): the replays the same as Dolphin's, but 6 refreshes in 10 with no new frame
  * and the game at 86% of its speed, its opponents waiting for it. Waiting, the same games ran
- * with no refresh lost. test_multi_rollback: that measurement again. */
+ * with no refresh lost. test_multi_rollback=1: that measurement again; 3: at the delay the lobby's
+ * ping gives (so_pads.h, so_multi_rollback_delay), docs/FOUR_PLAYERS.md. */
 static int rollback_wanted(void)
 {
 	if (so_np_remote_count() > 1 && !so_client_config()->test_multi_rollback)
@@ -1306,6 +1314,23 @@ static void ack_late(s32 frame)
 		so_set_ppc_word(ENGINE_NET_LATE, (u32)frame);
 }
 
+/* More than one opponent (tests: rollback_wanted): a Wii loads slower than a PC, and with one opponent
+ * send_frozen_pads makes that up; with more, the others halt for it at frame 8 and it then runs 50 to
+ * 107 ms behind them. The time sync made that up from frame 150 on, in play, where a player felt it
+ * (docs/FOUR_PLAYERS.md). So it is made up in the countdown, before anyone can move (84): from frame 30,
+ * every 5 frames, one frame run twice if behind by over half of one, or from 60 one waited out if ahead by
+ * over one. By where the game is now each time: the PCs are not level with each other either (one 50 ms
+ * ahead of the others, which then waited 3 frames), and all of the gap at frame 30 made up at once left the
+ * Wii up to 56 ms ahead in 3 games of 27, its first rollbacks deep and late, and then 42 behind. */
+#define START_SYNC_FRAME 30
+#define START_SYNC_WAITS 60
+#define START_SYNC_LAST 80
+#define START_SYNC_EVERY 5
+static int start_sync_on(void)
+{
+	return so_np_remote_count() > 1 && so_client_config()->test_multi_start;
+}
+
 /* A game ahead by more than this at its start waits a frame out; 19683 leaves it 3 ms ahead (12350 was
  * worse: docs/FINDINGS.md) */
 #define SKIP_AT_US 19683
@@ -1329,8 +1354,12 @@ static int time_sync_skip(s32 frame)
 		fresh_sum += so_np_newest_offset_us();
 		fresh_n++;
 	}
-	if ((frame + 10) % TIME_SYNC_INTERVAL == 0 && !x.game.skipping && frame <= 80) {
-		s32 offset = (frame == 80 && fresh_n >= 5 ? fresh_sum / fresh_n : so_np_time_offset_us()) - steer_coming();
+	if (start_sync_on() ? frame >= START_SYNC_WAITS && frame <= START_SYNC_LAST && frame % START_SYNC_EVERY == 0 && !x.game.skipping :
+	    (frame + 10) % TIME_SYNC_INTERVAL == 0 && !x.game.skipping && frame <= 80) {
+		/* (more than one opponent: the newest reading is whichever of them sent last, and none is told
+		 * the steer's acks, so there is nothing of it to come) */
+		s32 offset = start_sync_on() ? so_np_recent_offset_us() :
+			(frame == 80 && fresh_n >= 5 ? fresh_sum / fresh_n : so_np_time_offset_us()) - steer_coming();
 		s32 leave = SKIP_AT_US - FRAME_US;
 		if (frame == 80 && so_client_config()->test_control)
 			so_log("sync 80 %d", (int)offset);
@@ -1534,8 +1563,22 @@ static void fine_sync(s32 offset, int countdown)
 	x.game.fine_sum = x.game.fine_n = 0;
 }
 
+/* A frame of start_sync's to run twice */
+static int start_sync_advance(s32 frame)
+{
+	s32 offset;
+	if (!start_sync_on() || frame < START_SYNC_FRAME || frame > START_SYNC_LAST || frame % START_SYNC_EVERY)
+		return 0;
+	offset = so_np_recent_offset_us();
+	if (frame == START_SYNC_FRAME || frame == START_SYNC_LAST)
+		so_log("exi: frame %d: %d us behind", (int)frame, (int)-offset);
+	return offset < -FRAME_US / 2;
+}
+
 static int time_sync_advance(s32 frame)
 {
+	if (start_sync_advance(frame))
+		return 1;
 	if (frame % TIME_SYNC_INTERVAL == 0) {
 		s32 offset = so_np_time_offset_us();
 		if (offset < -(FRAME_US + 10000) && !x.game.advancing) {
@@ -1599,6 +1642,12 @@ static u32 lost_owed(s32 frame)
 static int catch_up(s32 frame)
 {
 	if (!lost_owed(frame) || frame - x.game.caught_up_frame < CATCH_UP_EVERY)
+		return 0;
+	/* More than one opponent (tests: rollback_wanted): only while the time sync reads the game over half a
+	 * frame behind, where a frame more leaves it nearer level. By the clock alone 71 advances of 108 came
+	 * with it level or ahead, and ahead by 8 ms 13% of its frames were late, against 1.3% just behind
+	 * (docs/FOUR_PLAYERS.md, 2026-12-28). The refresh stays owed. */
+	if (so_np_remote_count() > 1 && so_np_time_offset_us() > -FRAME_US / 2)
 		return 0;
 	x.game.lost_done++;
 	x.game.caught_up++;
@@ -2793,6 +2842,11 @@ static void on_online_inputs(const u8 *p)
 		x.drive_runs = 1;
 		so_log("exi: this game rolls back from frame %d (test lag %u frames, spikes %u ms)", (int)frame,
 			(unsigned)so_client_config()->test_lag_frames, (unsigned)so_client_config()->test_spike_ms);
+		if (so_np_remote_count() > 1 && so_client_config()->test_multi_rollback == 3) {
+			so_log("exi: delay %u by the lobby's ping, %u ms (last game's delay %u)", (unsigned)x.poll_delay,
+				(unsigned)x.multi_ping_ms, (unsigned)x.multi_last);
+			x.multi_last = x.poll_delay;
+		}
 		say_setup();
 		x.game.setup_said = 1;
 		so_log("exi: gap %u, refresh %u (early %u)", (unsigned)echo.gap, (unsigned)so_client_config()->rollback_refresh,
