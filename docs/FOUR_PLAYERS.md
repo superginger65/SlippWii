@@ -468,6 +468,19 @@ On Stadium the MEM1 pool has 0, 0 and 34 or 35 pages; with 4 KiB left to the gam
 some back 2, 1 and 2 times. The speedups halve the passes over a refresh or nearly (207 to 106, Stadium 292 to 188), which did not make
 the step down rarer: two late pictures soon after each other are enough for one. One run of each: too few to tell the last two columns' late polls apart.
 
+**1 delay frame against 2, played blind** (2026-12-29, one player, the Wii reads 58 to 59 ms, Final Destination, three bots; both with the
+speedups and `--mem1-reserve=4`; the order drawn by a script and shown after the last score). One game a round, 58 to 73 s:
+
+| Round | Delay | Controls | Smoothness | Pictures late | Passes over a refresh |
+|---|---|---|---|---|---|
+| 1 | 1 | 9.3, then 8.6 after 10 to 20 s | 9.1 | 4 | 56 of 4400 |
+| 2 | 2 | 9.1 | 9.6 | 0 | 13 of 3572 |
+| 3 | 2 | 8.6 ("almost positive" it was 2) | 9.7 | 1 | 18 of 3807 |
+| 4 | 1 | 9.2 | 8.9 | 1 | 50 of 4389 |
+
+No poll over 20 ms apart, no checksum differed, and no step down in any round: the change felt in round 1 is not that rule's, and nothing
+in the log explains it (it has the number of late pictures, not when they came).
+
 ## If this is picked up again
 
 In the order of what it would give the three PC players:
