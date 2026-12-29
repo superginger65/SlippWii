@@ -85,6 +85,9 @@ EXIT_HOOK = 0x8034E968  # __VIRetraceHandler + 4 (lis r3, 0xCC00)
 # which never dies but can be kept waiting (seconds a read, with four players' network traffic and a
 # replay stream on top: 2026-11-14). With the handler a plain return the command just ends late.
 DVD_TIMEOUT_HANDLER = 0x80336E98
+SINF = 0x803263D4  # sinf and cosf (tools/fast_trig)
+COSF = 0x80326240
+FOBJ_INTERPRET_HOOK = 0x8036B030  # HSD_FObjInterpretAnim entry (mflr r0): never gone back to (tools/fast_anim)
 ROLLBACK_HOOK = 0x8037E214  # HSD_PerfSetStartTime entry (mflr r0)
 HEAPS_RESET_HOOK = 0x80015900  # lbHeap_80015900 entry (mflr r0): a scene's heaps are about to go
 ALLOC_SHORT_HOOK = 0x80343F2C  # OSAllocFromHeap (li r3, 0): no free cell of the size
@@ -211,6 +214,10 @@ def main():
     ap.add_argument('--rollback-trace', action='store_true',
                     help='tests: record what the player sees and hears, with their marks (tools/rollback/trace_view.py); '
                          'not with --stall or --heartbeat')
+    ap.add_argument('--fast-anim', action='store_true',
+                    help='tests: HSD_FObjInterpretAnim replaced by the same in less time (tools/fast_anim)')
+    ap.add_argument('--fast-trig', action='store_true',
+                    help='tests: sinf and cosf replaced by the same in less time (tools/fast_trig)')
     ap.add_argument('--small-engine', action='store_true',
                     help='tests: the engine built for size (-Os), so the autoplay fits beside the delay buttons')
     ap.add_argument('--no-delay-buttons', action='store_true',
@@ -327,6 +334,14 @@ def main():
         online += c2(LATENCY_COPY_HOOK, bytes(probe))  # (the engine's region has no room for it: its hooks were there already)
         online += c2(LATENCY_PAD_HOOK, assemble(ROOT / 'tools/latency_probe/pad_hook.s'))
         online += c2(LATENCY_RETRACE_HOOK, assemble(ROOT / 'tools/latency_probe/retrace_hook.s'))
+    if args.fast_anim:
+        fast_anim, _ = pic_code.build(ROOT / 'tools/fast_anim/entry.s', [ROOT / 'tools/fast_anim/fobj.c'], size=True)
+        online += c2(FOBJ_INTERPRET_HOOK, bytes(fast_anim))
+    if args.fast_trig:
+        online += c2(SINF + 4, assemble(ROOT / 'tools/fast_trig/trig.s'))
+        online += poke(SINF, 0x38A00000)  # li r5,0
+        online += poke(COSF, 0x38A00001)  # li r5,1
+        online += poke(COSF + 4, 0x48000000 | (SINF + 4 - (COSF + 4)))  # b
     if args.autoplay:
         online += Path(args.autoplay).read_bytes()
     if args.flight:
