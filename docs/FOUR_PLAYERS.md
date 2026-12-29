@@ -450,6 +450,24 @@ three games each; no checksum differed, all 12 replays match). Nearly every fram
 The `teams` branch had 40, 64 and 41 polls over 20 ms here with the picture level (Final Destination, seed 0), and 30, 25 and 4 with it a
 refresh behind. What is left: in three games of six the player's lag grew by 8.3 ms partway, a change a player may feel.
 
+**The same with the animation and sine speedups** (step 3, 2026-12-29: `--boot-arg=--fast-anim --boot-arg=--fast-trig`; the PC and the Wii
+behind a new ethernet switch, on another network than the runs above). The beta has its own version of the other changes of the `teams`
+branch. Three games each; no checksum differed, all replays match. The bots' inputs, the teams and the lobby's pick of the first stage
+differ from run to run: on the usual stages the first game was on Final Destination before and Dreamland here.
+
+| | Usual stages before | With the speedups | Stadium before | With the speedups | ... and `--mem1-reserve=4` |
+|---|---|---|---|---|---|
+| Polls over 20 ms apart | 3, 3, 0 | 0, 0, 0 | 2, 3, 0 | 3, 3, 0 | 0, 1, 0 |
+| Pictures late in level play | 3, 4, 1 | 2, 2, 1 | 6, 5, 1 | 7, 4, 0 | 1, 3, 1 |
+| Passes over a refresh (of about 2460) | 103, 63, 41 | 45, 36, 25 | 97, 153, 42 | 82, 76, 30 | 68, 77, 18 |
+| Games with a step down | 1 of 3 | 2 of 3 | 2 of 3 | 2 of 3 | 1 of 3 |
+| A frame with a rollback of one, ms | 12.2, 11.4, 11.0 | 12.9, 11.3, 10.5 | 14.1, 14.4, 12.0 | 13.5, 13.8, 11.5 | 12.3, 13.7, 11.3 |
+| A load, ms | 1.6, 1.4, 1.3 | 1.6, 1.4, 1.3 | 2.8, 2.7, 2.3 | 2.7, 2.7, 2.3 | 2.4, 2.2, 2.1 |
+
+On Stadium the MEM1 pool has 0, 0 and 34 or 35 pages; with 4 KiB left to the game's heap instead of 512 it has 126, 128 and 162, and gave
+some back 2, 1 and 2 times. The speedups halve the passes over a refresh or nearly (207 to 106, Stadium 292 to 188), which did not make
+the step down rarer: two late pictures soon after each other are enough for one. One run of each: too few to tell the last two columns' late polls apart.
+
 ## If this is picked up again
 
 In the order of what it would give the three PC players:
